@@ -1,8 +1,5 @@
 Notes/
-myEngin/.vs/
-myEngin/myEngin.sln
-myEngin/myEngin.vcxproj
-myEngin/myEngin.vcxproj.filters
-myEngin/myEngin.vcxproj.user
 .claude/
+out/
+.vs/
 
