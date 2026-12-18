@@ -3,7 +3,6 @@
 #include "types.h"
 
 #include <array>
-#include <string>
 #include <string_view>
 
 constexpr int MAX_FEN_LENGTH = 90;
@@ -22,7 +21,6 @@ private:
 
 	nibble castling_rights; //always use lower end
 
-	std::string fen;
 	int move_count;
 	int halfmove_clock; // 50 move rule
 	COLOR turn;
@@ -55,5 +53,5 @@ public:
 	void print_board() const;
 
 	Board();
-	explicit Board(std::string fen_str);
+	explicit Board(std::string_view fen_str);
 };

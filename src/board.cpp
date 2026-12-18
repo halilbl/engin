@@ -5,12 +5,13 @@
 #include <cctype>
 #include <iostream>
 #include <stdexcept>
+#include <string>
 
-Board::Board() : Board(std::string(START_FEN)) {}
+Board::Board() : Board(START_FEN) {}
 
-Board::Board(std::string fen_str) {
+Board::Board(std::string_view fen_str) {
 	if (!parse_fen(fen_str))
-		throw std::invalid_argument("invalid FEN: " + fen_str);
+		throw std::invalid_argument("invalid FEN: " + std::string(fen_str));
 }
 
 bool Board::parse_fen(std::string_view fen_str) {
@@ -105,7 +106,6 @@ bool Board::parse_fen(std::string_view fen_str) {
 	en_passant_target_square = (en_passant == "-") ? NO_SQUARE : helpers::square_index(en_passant[0] - 'a', en_passant[1] - '1');
 	halfmove_clock = halfmove_value;
 	move_count = fullmove_value;
-	fen = fen_str;
 	return true;
 }
 
