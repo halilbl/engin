@@ -40,6 +40,9 @@ public:
 		return color[static_cast<size_t>(COLOR::WHITE)] | color[static_cast<size_t>(COLOR::BLACK)];
 	}
 
+	constexpr COLOR getTurn() const { return turn; }
+	constexpr int getEnPassantSquare() const { return en_passant_target_square; }
+
 	constexpr bool GET_WHITE_QC() const { return castling_rights & WHITE_QC; }
 	constexpr bool GET_WHITE_KC() const { return castling_rights & WHITE_KC; }
 

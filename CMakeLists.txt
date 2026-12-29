@@ -21,7 +21,8 @@ add_executable(myEngin
 	src/types.h
 	src/helpers.h
 	src/board.h
-)
+	src/attacks.cpp
+ 	src/attacks.h)
 
 if (MSVC)
 	# Visual Studio project defaults (kept from the former .vcxproj)
