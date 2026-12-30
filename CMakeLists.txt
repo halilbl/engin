@@ -26,7 +26,9 @@ add_executable(myEngin
 	src/attacks.cpp
  	src/attacks.h
 	src/movegen.cpp
-	src/movegen.h)
+	src/movegen.h
+	src/perft.cpp
+	src/perft.h)
 
 if (MSVC)
 	# Visual Studio project defaults (kept from the former .vcxproj)
