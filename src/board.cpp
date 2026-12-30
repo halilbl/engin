@@ -3,9 +3,13 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstdlib>
 #include <iostream>
 #include <stdexcept>
 #include <string>
+
+constexpr int A1 = 0, E1 = 4, H1 = 7;
+constexpr int A8 = 56, E8 = 60, H8 = 63;
 
 Board::Board() : Board(START_FEN) {}
 
@@ -15,8 +19,6 @@ Board::Board(std::string_view fen_str) {
 }
 
 bool Board::parse_fen(std::string_view fen_str) {
-	// Fields: placement, side, castling, en passant, halfmove (optional), fullmove (optional).
-	// 7th slot catches extra fields.
 	std::array<std::string_view, 7> field;
 	size_t pos = 0;
 	for (std::string_view& f : field) f = helpers::next_field(fen_str, pos);
@@ -28,12 +30,8 @@ bool Board::parse_fen(std::string_view fen_str) {
 	const std::string_view halfmove   = field[4];
 	const std::string_view fullmove   = field[5];
 
-	// ---- Checks: the whole FEN is validated here, nothing below this block checks again ----
-
-	// 4-6 fields; fields 1-4 are therefore never empty
 	const bool fields_ok = fen_str.size() <= MAX_FEN_LENGTH && !en_passant.empty() && field[6].empty();
 
-	// 8 ranks, each made of '1'-'8' and piece letters covering exactly 8 squares
 	bool placement_ok = std::ranges::count(placement, '/') == 7;
 	int width = 0;
 	for (const char c : placement) {
@@ -50,17 +48,14 @@ bool Board::parse_fen(std::string_view fen_str) {
 
 	const bool side_ok = side == "w" || side == "b";
 
-	// "-" or letters from KQkq without duplicates
 	bool castling_ok = castling == "-" || castling.find_first_not_of("KQkq") == std::string_view::npos;
 	for (size_t i = 0; i < castling.size(); ++i)
 		castling_ok &= castling.find(castling[i], i + 1) == std::string_view::npos;
 
-	// "-" or a square on rank 6 if white to move, rank 3 if black to move
 	const char ep_rank = (side == "w") ? '6' : '3';
 	const bool en_passant_ok = en_passant == "-" ||
 		(en_passant.size() == 2 && en_passant[0] >= 'a' && en_passant[0] <= 'h' && en_passant[1] == ep_rank);
 
-	// Missing counters default to 0 and 1
 	int halfmove_value = 0;
 	int fullmove_value = 1;
 	const bool halfmove_ok = halfmove.empty() || (helpers::parse_int(halfmove, halfmove_value) && halfmove_value >= 0);
@@ -69,11 +64,10 @@ bool Board::parse_fen(std::string_view fen_str) {
 	if (!fields_ok || !placement_ok || !side_ok || !castling_ok || !en_passant_ok || !halfmove_ok || !fullmove_ok)
 		return false;
 
-	// ---- Build: input is valid from here on, text becomes typed board state ----
+	if (std::ranges::count(placement, 'K') != 1 || std::ranges::count(placement, 'k') != 1)
+		return false;
 
-	// Placement: rank 8 -> rank 1, file a -> h
-	piece = {};
-	color = {};
+	std::array<char, 64> letters{};
 	int rank = 7, file = 0;
 	for (const char c : placement) {
 		if (c == '/') {
@@ -84,17 +78,29 @@ bool Board::parse_fen(std::string_view fen_str) {
 			file += c - '0';
 		}
 		else {
-			const bitboard bit = bitboard{ 1 } << helpers::square_index(file, rank);
-			const COLOR col = std::isupper(static_cast<unsigned char>(c)) ? COLOR::WHITE : COLOR::BLACK;
-			piece[static_cast<size_t>(helpers::piece_from_char(c))] |= bit;
-			color[static_cast<size_t>(col)] |= bit;
+			letters[helpers::square_index(file, rank)] = c;
 			++file;
 		}
 	}
 
+	for (const char c : castling) {
+		if (c == 'K' && (letters[E1] != 'K' || letters[H1] != 'R')) return false;
+		if (c == 'Q' && (letters[E1] != 'K' || letters[A1] != 'R')) return false;
+		if (c == 'k' && (letters[E8] != 'k' || letters[H8] != 'r')) return false;
+		if (c == 'q' && (letters[E8] != 'k' || letters[A8] != 'r')) return false;
+	}
+
+	piece = {};
+	color = {};
+	for (int sq = 0; sq < 64; ++sq) {
+		const char c = letters[sq];
+		if (c == 0) continue;
+		putPiece(helpers::piece_from_char(c), std::isupper(static_cast<unsigned char>(c)) ? COLOR::WHITE : COLOR::BLACK, sq);
+	}
+
 	castling_rights = 0;
 	for (const char c : castling) {
-		switch (c) { // '-' matches no case
+		switch (c) {
 		case 'K': castling_rights |= WHITE_KC; break;
 		case 'Q': castling_rights |= WHITE_QC; break;
 		case 'k': castling_rights |= BLACK_KC; break;
@@ -103,10 +109,79 @@ bool Board::parse_fen(std::string_view fen_str) {
 	}
 
 	turn = (side == "w") ? COLOR::WHITE : COLOR::BLACK;
-	en_passant_target_square = (en_passant == "-") ? NO_SQUARE : helpers::square_index(en_passant[0] - 'a', en_passant[1] - '1');
 	halfmove_clock = halfmove_value;
 	move_count = fullmove_value;
+
+	en_passant_target_square = NO_SQUARE;
+	if (en_passant != "-") {
+		const int target = helpers::square_index(en_passant[0] - 'a', en_passant[1] - '1');
+		const int pushed_pawn = (turn == COLOR::WHITE) ? target - 8 : target + 8;
+		const char enemy_pawn = (turn == COLOR::WHITE) ? 'p' : 'P';
+
+		if (letters[target] == 0 && letters[pushed_pawn] == enemy_pawn && isPawnBeside(pushed_pawn, turn))
+			en_passant_target_square = target;
+	}
+
 	return true;
+}
+
+void Board::putPiece(PIECE p, COLOR c, int sq) {
+	piece[static_cast<size_t>(p)] |= 1ULL << sq;
+	color[static_cast<size_t>(c)] |= 1ULL << sq;
+}
+
+void Board::removePiece(PIECE p, COLOR c, int sq) {
+	piece[static_cast<size_t>(p)] &= ~(1ULL << sq);
+	color[static_cast<size_t>(c)] &= ~(1ULL << sq);
+}
+
+bool Board::isPawnBeside(int sq, COLOR c) const {
+	const bitboard pawns = (*this)[PIECE::PAWN] & (*this)[c];
+	const bool left = sq % 8 != 0 && (pawns & (1ULL << (sq - 1)));
+	const bool right = sq % 8 != 7 && (pawns & (1ULL << (sq + 1)));
+	return left || right;
+}
+
+void Board::makeMove(const Move& move) {
+	const int from = move.getFrom();
+	const int to = move.getTo();
+	const COLOR enemy = (turn == COLOR::WHITE) ? COLOR::BLACK : COLOR::WHITE;
+
+	if (move.getCaptured() != PIECE::COUNT) {
+		int captured_sq = to;
+
+		if (move.getPiece() == PIECE::PAWN && to == en_passant_target_square)
+			captured_sq = (turn == COLOR::WHITE) ? to - 8 : to + 8;
+
+		removePiece(move.getCaptured(), enemy, captured_sq);
+	}
+
+	removePiece(move.getPiece(), turn, from);
+	if (move.getPromotion() == PIECE::COUNT) putPiece(move.getPiece(), turn, to);
+	else putPiece(move.getPromotion(), turn, to);
+
+	if (move.isCastling()) {
+		const bool king_side = to > from;
+		removePiece(PIECE::ROOK, turn, king_side ? from + 3 : from - 4);
+		putPiece(PIECE::ROOK, turn, (from + to) / 2);
+	}
+
+	for (const int sq : { from, to }) {
+		if (sq == E1 || sq == A1) castling_rights &= ~WHITE_QC;
+		if (sq == E1 || sq == H1) castling_rights &= ~WHITE_KC;
+		if (sq == E8 || sq == A8) castling_rights &= ~BLACK_QC;
+		if (sq == E8 || sq == H8) castling_rights &= ~BLACK_KC;
+	}
+
+	const bool double_push = move.getPiece() == PIECE::PAWN && std::abs(to - from) == 16;
+	en_passant_target_square = (double_push && isPawnBeside(to, enemy)) ? (from + to) / 2 : NO_SQUARE;
+
+	++halfmove_clock;
+	if (move.getCaptured() != PIECE::COUNT || move.getPiece() == PIECE::PAWN) halfmove_clock = 0;
+
+	if (turn == COLOR::BLACK) ++move_count;
+
+	turn = enemy;
 }
 
 void Board::print_board() const {

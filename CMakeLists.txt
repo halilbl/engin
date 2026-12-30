@@ -19,6 +19,8 @@ add_executable(myEngin
 	src/board.cpp
 	src/helpers.cpp
 	src/types.h
+	src/move.cpp
+	src/move.h
 	src/helpers.h
 	src/board.h
 	src/attacks.cpp

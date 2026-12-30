@@ -5,8 +5,6 @@
 #include <bit>
 
 void movegen::init() {
-	// Start points of the random numbers. Any seed gives correct magics, these two were chosen because they need
-	// few tries when one sequence runs through all 64 squares. That is why they are outside the loop.
 	std::uint64_t rook_seed = 3041;
 	std::uint64_t bishop_seed = 3391;
 
@@ -36,29 +34,25 @@ std::uint64_t movegen::splitmix64(std::uint64_t& state) {
 
 template <size_t SLOTS>
 bitboard movegen::findMagic(int sq, bitboard mask, const std::array<std::array<int, 2>, 4>& deltas, std::uint64_t& seed) {
-	// Keeps the top 12 bits for 4096 slots, the top 9 bits for 512 slots
 	constexpr int shift = 64 - std::countr_zero(SLOTS);
 
-	static std::array<bitboard, SLOTS> dummy; // static: 32 KiB is too much for the stack
+	static std::array<bitboard, SLOTS> dummy;
 
 	while (true) {
-		// Candidate with few bits set, those work far more often
 		const bitboard magic = splitmix64(seed) & splitmix64(seed) & splitmix64(seed);
-		std::ranges::fill(dummy, 0ULL); // 0 = empty slot, a slider always attacks at least one square
+		std::ranges::fill(dummy, 0ULL);
 
-		// Try the candidate on every blocker subset of the mask
 		bitboard blocker = 0ULL;
 		bool collision = false;
 		do {
 			const bitboard attack = attacks::getSlidingAttack(blocker, sq, deltas);
 			bitboard& slot = dummy[(blocker * magic) >> shift];
 
-			// The slot is already used by a different attack
 			collision = slot != 0ULL && slot != attack;
 			if (collision) break;
 
 			slot = attack;
-			blocker = (blocker - mask) & mask; // next subset, 0 after the last one
+			blocker = (blocker - mask) & mask;
 		} while (blocker != 0ULL);
 
 		if (!collision) return magic;
@@ -69,40 +63,51 @@ template <size_t SLOTS>
 const std::array<bitboard, SLOTS>& movegen::buildSlidingAttackTable(int sq, bitboard mask, const std::array<std::array<int, 2>, 4>& deltas, bitboard magic) {
 	constexpr int shift = 64 - std::countr_zero(SLOTS);
 
-	static std::array<bitboard, SLOTS> table; // static: 32 KiB is too much for the stack
+	static std::array<bitboard, SLOTS> table;
 	table.fill(0ULL);
 
-	// The magic is known to work, so every attack goes straight into its slot
 	bitboard blocker = 0ULL;
 	do {
 		table[(blocker * magic) >> shift] = attacks::getSlidingAttack(blocker, sq, deltas);
-		blocker = (blocker - mask) & mask; // next subset, 0 after the last one
+		blocker = (blocker - mask) & mask;
 	} while (blocker != 0ULL);
 
 	return table;
 }
 
-bool movegen::isAttacked(const Board& board, int sq, COLOR by, bitboard occupied) {
-	constexpr bitboard FILE_A = 0x0101010101010101ULL;
-	constexpr bitboard FILE_H = 0x8080808080808080ULL;
-
-	const bitboard target = 1ULL << sq;
+bool movegen::isAttacked(const Board& board, int sq, COLOR by) {
 	const bitboard attackers = board[by];
-	const bitboard queens = board[PIECE::QUEEN];
 
-	// Look back from sq: a piece standing there would attack exactly the squares it can be attacked from
 	if (KNIGHT_ATTACKS[sq] & attackers & board[PIECE::KNIGHT]) return true;
 	if (KING_ATTACKS[sq] & attackers & board[PIECE::KING]) return true;
 
-	// Pawns are the exception, they attack in one direction: white pawns are below sq, black pawns above it
+	constexpr bitboard FILE_A = 0x0101010101010101ULL;
+	constexpr bitboard FILE_H = 0x8080808080808080ULL;
+	const bitboard target = 1ULL << sq;
 	const bitboard pawn_squares = (by == COLOR::WHITE)
 		? ((target & ~FILE_A) >> 9) | ((target & ~FILE_H) >> 7)
 		: ((target & ~FILE_A) << 7) | ((target & ~FILE_H) << 9);
 	if (pawn_squares & attackers & board[PIECE::PAWN]) return true;
 
+	const bitboard occupied = board.occupied();
 	const bitboard bishop_attack = BISHOP_ATTACKS[sq][((occupied & BISHOP_MASKS[sq]) * BISHOP_MAGICS[sq]) >> 55];
-	if (bishop_attack & attackers & (board[PIECE::BISHOP] | queens)) return true;
+	if (bishop_attack & attackers & (board[PIECE::BISHOP] | board[PIECE::QUEEN])) return true;
 
 	const bitboard rook_attack = ROOK_ATTACKS[sq][((occupied & ROOK_MASKS[sq]) * ROOK_MAGICS[sq]) >> 52];
-	return rook_attack & attackers & (board[PIECE::ROOK] | queens);
+	return rook_attack & attackers & (board[PIECE::ROOK] | board[PIECE::QUEEN]);
+}
+
+bool movegen::isLegal(const Board& board, const Move& move) {
+	const COLOR us = board.getTurn();
+	const COLOR enemy = (us == COLOR::WHITE) ? COLOR::BLACK : COLOR::WHITE;
+
+	if (move.isCastling()) {
+		const int passed_sq = (move.getFrom() + move.getTo()) / 2;
+		if (isAttacked(board, move.getFrom(), enemy) || isAttacked(board, passed_sq, enemy)) return false;
+	}
+
+	Board next = board;
+	next.makeMove(move);
+	const int king_sq = std::countr_zero(next[PIECE::KING] & next[us]);
+	return !isAttacked(next, king_sq, enemy);
 }
