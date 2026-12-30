@@ -14,3 +14,13 @@ PIECE Move::getPromotion() const { return promotion; }
 bool Move::isCastling() const {
 	return piece == PIECE::KING && std::abs(to - from) == 2;
 }
+
+void MoveList::add(const Move& move) {
+	moves[count] = move;
+	++count;
+}
+
+int MoveList::size() const { return count; }
+
+const Move* MoveList::begin() const { return moves.data(); }
+const Move* MoveList::end() const { return moves.data() + count; }

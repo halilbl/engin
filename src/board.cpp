@@ -142,6 +142,13 @@ bool Board::isPawnBeside(int sq, COLOR c) const {
 	return left || right;
 }
 
+PIECE Board::getPieceOn(int sq) const {
+	for (size_t p = 0; p < piece.size(); ++p)
+		if (piece[p] & (1ULL << sq)) return static_cast<PIECE>(p);
+
+	return PIECE::COUNT;
+}
+
 void Board::makeMove(const Move& move) {
 	const int from = move.getFrom();
 	const int to = move.getTo();

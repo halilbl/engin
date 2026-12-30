@@ -29,7 +29,24 @@ namespace movegen {
 	template <size_t SLOTS>
 	const std::array<bitboard, SLOTS>& buildSlidingAttackTable(int sq, bitboard mask, const std::array<std::array<int, 2>, 4>& deltas, bitboard magic);
 
+	int getRookIndex(int sq, bitboard occupied);
+	int getBishopIndex(int sq, bitboard occupied);
+
+	bitboard getWhitePawnAttack(int sq);
+	bitboard getBlackPawnAttack(int sq);
+
 	bool isAttacked(const Board& board, int sq, COLOR by);
 
 	bool isLegal(const Board& board, const Move& move);
+
+	void generateKnightMoves(const Board& board, MoveList& moves);
+	void generateBishopMoves(const Board& board, MoveList& moves);
+	void generateRookMoves(const Board& board, MoveList& moves);
+	void generateQueenMoves(const Board& board, MoveList& moves);
+	void generateKingMoves(const Board& board, MoveList& moves);
+	void generateCastlingMoves(const Board& board, MoveList& moves);
+	void generateWhitePawnMoves(const Board& board, MoveList& moves);
+	void generateBlackPawnMoves(const Board& board, MoveList& moves);
+
+	MoveList getLegalMoves(const Board& board);
 }

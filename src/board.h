@@ -53,6 +53,8 @@ public:
 	constexpr bool GET_BLACK_QC() const { return castling_rights & BLACK_QC; }
 	constexpr bool GET_BLACK_KC() const { return castling_rights & BLACK_KC; }
 
+	PIECE getPieceOn(int sq) const;
+
 	bool parse_fen(std::string_view fen_str);
 
 	void makeMove(const Move& move);

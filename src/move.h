@@ -2,6 +2,8 @@
 
 #include "types.h"
 
+#include <array>
+
 class Move {
 private:
 	int from = NO_SQUARE;
@@ -21,4 +23,17 @@ public:
 	PIECE getPromotion() const;
 
 	bool isCastling() const;
+};
+
+class MoveList {
+private:
+	std::array<Move, 256> moves;
+	int count = 0;
+
+public:
+	void add(const Move& move);
+	int size() const;
+
+	const Move* begin() const;
+	const Move* end() const;
 };
