@@ -1,6 +1,7 @@
 #pragma once
 
 #include "types.h"
+#include "board.h"
 
 #include <array>
 
@@ -38,4 +39,8 @@ namespace movegen {
 	// The next call overwrites the returned table, so copy it.
 	template <size_t SLOTS>
 	const std::array<bitboard, SLOTS>& buildSlidingAttackTable(int sq, bitboard mask, const std::array<std::array<int, 2>, 4>& deltas, bitboard magic);
+
+	// Is sq (0-63) attacked by a piece of color by? What stands on sq itself does not matter.
+	// occupied: the squares that block sliders, normally board.occupied(). Leave the king out to test its escape squares.
+	bool isAttacked(const Board& board, int sq, COLOR by, bitboard occupied);
 }

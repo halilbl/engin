@@ -81,3 +81,28 @@ const std::array<bitboard, SLOTS>& movegen::buildSlidingAttackTable(int sq, bitb
 
 	return table;
 }
+
+bool movegen::isAttacked(const Board& board, int sq, COLOR by, bitboard occupied) {
+	constexpr bitboard FILE_A = 0x0101010101010101ULL;
+	constexpr bitboard FILE_H = 0x8080808080808080ULL;
+
+	const bitboard target = 1ULL << sq;
+	const bitboard attackers = board[by];
+	const bitboard queens = board[PIECE::QUEEN];
+
+	// Look back from sq: a piece standing there would attack exactly the squares it can be attacked from
+	if (KNIGHT_ATTACKS[sq] & attackers & board[PIECE::KNIGHT]) return true;
+	if (KING_ATTACKS[sq] & attackers & board[PIECE::KING]) return true;
+
+	// Pawns are the exception, they attack in one direction: white pawns are below sq, black pawns above it
+	const bitboard pawn_squares = (by == COLOR::WHITE)
+		? ((target & ~FILE_A) >> 9) | ((target & ~FILE_H) >> 7)
+		: ((target & ~FILE_A) << 7) | ((target & ~FILE_H) << 9);
+	if (pawn_squares & attackers & board[PIECE::PAWN]) return true;
+
+	const bitboard bishop_attack = BISHOP_ATTACKS[sq][((occupied & BISHOP_MASKS[sq]) * BISHOP_MAGICS[sq]) >> 55];
+	if (bishop_attack & attackers & (board[PIECE::BISHOP] | queens)) return true;
+
+	const bitboard rook_attack = ROOK_ATTACKS[sq][((occupied & ROOK_MASKS[sq]) * ROOK_MAGICS[sq]) >> 52];
+	return rook_attack & attackers & (board[PIECE::ROOK] | queens);
+}
